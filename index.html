@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Group Meeting — Private + PIN</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0f1115; --card:#171a21; --card2:#1e222b; --line:#262b36;
+    --text:#eef1f6; --muted:#9aa3b2; --accent:#4ade80; --accent-d:#22c55e;
+    --danger:#f87171; --host:#fbbf24; --blue:#60a5fa; --radius:14px;
+  }
+  html,body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;min-height:100%}
+  body{display:flex;justify-content:center}
+  .wrap{width:100%;max-width:480px;min-height:100vh;display:flex;flex-direction:column;padding:16px 16px 28px}
+  h1{font-size:24px;font-weight:800;letter-spacing:-.3px}
+  h2{font-size:19px;font-weight:700;margin-bottom:4px}
+  .sub{color:var(--muted);font-size:13.5px;line-height:1.5}
+  .logo{display:flex;align-items:center;gap:10px;margin:8px 0 18px}
+  .logo .dot{width:38px;height:38px;border-radius:11px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-top:14px}
+  .btn{display:block;width:100%;padding:15px 16px;border:0;border-radius:12px;font-size:16px;font-weight:700;cursor:pointer;text-align:center;text-decoration:none}
+  .btn-green{background:var(--accent);color:#06210f}
+  .btn-green:active{transform:scale(.98)}
+  .btn-dark{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .btn-danger{background:#3a1d1d;color:var(--danger);border:1px solid #5b2a2a}
+  .btn-sm{width:auto;display:inline-block;padding:9px 13px;font-size:13.5px;border-radius:9px}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .gap{height:12px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+  input[type=text],input[type=password],input[type=tel]{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:16px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .pinwrap{position:relative}
+  .pinwrap button{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:6px}
+  .err{display:none;background:#3a1d1d;border:1px solid #5b2a2a;color:#fca5a5;border-radius:10px;padding:11px 13px;font-size:14px;margin-top:12px;line-height:1.45}
+  .ok{display:none;background:#12351f;border:1px solid #1f5c34;color:#86efac;border-radius:10px;padding:11px 13px;font-size:14px;margin-top:12px;line-height:1.45}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:15px}
+  .kv:last-child{border-bottom:0}
+  .kv b{font-weight:700}
+  .kv .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px}
+  .mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:10px}
+  .warn{font-size:12.5px;color:#fcd34d;line-height:1.55;margin-top:10px}
+  .view{display:none}
+  .view.active{display:block}
+  /* chat */
+  .chathead{position:sticky;top:0;background:var(--bg);padding:6px 0 10px;z-index:5}
+  .chathead .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .chathead .title{font-size:17px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chathead .meta{font-size:12px;color:var(--muted);margin-top:2px}
+  .members{margin-top:10px}
+  .members h3{font-size:13px;color:var(--muted);margin-bottom:8px;font-weight:700}
+  .member{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px;font-size:14px}
+  .member .on{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .member .off{width:8px;height:8px;border-radius:50%;background:#4b5563;flex:none}
+  .member .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .member .id{color:var(--muted);font-size:12px}
+  .badge-host{background:#3a2f10;color:var(--host);font-size:10.5px;font-weight:800;padding:3px 7px;border-radius:6px;letter-spacing:.4px}
+  .kick{background:none;border:1px solid #5b2a2a;color:var(--danger);border-radius:7px;font-size:12px;padding:4px 8px;cursor:pointer}
+  #chatBox{flex:1;overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px;min-height:220px}
+  .msg{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;max-width:88%}
+  .msg.me{align-self:flex-end;background:#17301f;border-color:#245c36}
+  .msg .mhead{font-size:12px;color:var(--muted);margin-bottom:4px}
+  .msg .mhead b{color:var(--text)}
+  .msg .mhead .hosttag{color:var(--host);font-weight:800}
+  .msg .mbody{font-size:15px;line-height:1.5;word-wrap:break-word;white-space:pre-wrap}
+  .msg .mtime{font-size:11px;color:var(--muted);margin-top:4px;text-align:right}
+  .sysmsg{align-self:center;font-size:12px;color:var(--muted);background:var(--card2);border:1px solid var(--line);border-radius:20px;padding:5px 12px}
+  .composer{position:sticky;bottom:0;background:var(--bg);padding:10px 0 0;display:flex;gap:8px}
+  .composer input{flex:1}
+  .composer button{flex:none;padding:13px 18px;border-radius:11px;border:0;background:var(--accent);color:#06210f;font-weight:800;font-size:15px;cursor:pointer}
+  #newMsgBtn{display:none;position:sticky;bottom:76px;align-self:center;background:var(--accent);color:#06210f;border:0;border-radius:20px;padding:8px 16px;font-weight:700;font-size:13px;cursor:pointer;z-index:6}
+  .hostpanel{margin-top:12px}
+  .hostpanel .row{display:flex;gap:8px;flex-wrap:wrap}
+  .hostpanel .row .btn{flex:1;min-width:120px}
+  .footer{margin-top:22px;text-align:center;font-size:12px;color:var(--muted);line-height:1.6}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ HOME ============ -->
+  <section id="view-home" class="view active">
+    <div class="logo"><div class="dot">💬</div><div><h1>Group Meeting</h1><div class="sub">Private • pakai PIN • tanpa login</div></div></div>
+    <div class="card">
+      <h2>Selamat datang</h2>
+      <p class="sub">Buat grup meeting private, atau gabung ke grup yang sudah dibuat host. Hanya yang punya <b style="color:var(--text)">Group ID + PIN</b> dari host yang bisa masuk.</p>
+      <div class="gap"></div>
+      <button class="btn btn-green" onclick="showView('view-create')">＋ &nbsp;BUAT GROUP BARU</button>
+      <div class="gap"></div>
+      <button class="btn btn-dark" onclick="showView('view-join')">→ &nbsp;JOIN GROUP</button>
+      <p class="hint">ID member dibuat otomatis oleh sistem. PIN ditentukan host saat membuat grup. Tidak ada pendaftaran terbuka.</p>
+    </div>
+    <div class="footer">Group Meeting • Firebase Realtime Database<br>Grup hanya bisa dibuka bila tahu Group ID-nya.</div>
+  </section>
+
+  <!-- ============ BUAT GROUP ============ -->
+  <section id="view-create" class="view">
+    <div class="logo"><div class="dot">＋</div><div><h1>Buat Group Baru</h1><div class="sub">Kamu menjadi host grup ini</div></div></div>
+    <div class="card">
+      <label>Nama Group *</label>
+      <input type="text" id="c-groupName" placeholder="Contoh: Meeting Kelas 12A" maxlength="60" autocomplete="off">
+      <label>Nama Host *</label>
+      <input type="text" id="c-hostName" placeholder="Nama kamu" maxlength="40" autocomplete="off">
+      <label>Bikin PIN (4–6 digit angka) *</label>
+      <div class="pinwrap">
+        <input type="password" id="c-pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+        <button type="button" onclick="togglePin('c-pin',this)">LIHAT</button>
+      </div>
+      <label>Konfirmasi PIN *</label>
+      <div class="pinwrap">
+        <input type="password" id="c-pin2" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+        <button type="button" onclick="togglePin('c-pin2',this)">LIHAT</button>
+      </div>
+      <div id="c-err" class="err"></div>
+      <div class="gap"></div>
+      <button class="btn btn-green" id="c-submit" onclick="createGroup()">Buat Group</button>
+      <div class="gap"></div>
+      <button class="btn btn-dark" onclick="showView('view-home')">← Kembali</button>
+      <p class="hint">PIN hanya angka 4–6 digit. PIN disimpan sebagai hash (bukan PIN asli) dan tidak pernah tampil di URL atau di chat.</p>
+    </div>
+  </section>
+
+  <!-- ============ SUKSES BUAT GROUP ============ -->
+  <section id="view-success" class="view">
+    <div class="logo"><div class="dot">✅</div><div><h1>Group Berhasil Dibuat!</h1><div class="sub">Bagikan Group ID + PIN ini ke anggota</div></div></div>
+    <div class="card">
+      <div class="kv"><span>Nama Group</span><b id="s-name"></b></div>
+      <div class="kv"><span>Group ID</span><b class="mono" id="s-gid"></b></div>
+      <div class="kv"><span>PIN</span><b class="mono" id="s-pin" style="font-size:18px;letter-spacing:2px"></b></div>
+      <div class="kv"><span>ID kamu (host)</span><b class="mono" id="s-mid"></b></div>
+      <p class="warn">⚠️ Simpan PIN ini baik-baik. PIN tidak ditampilkan lagi setelah halaman ini ditutup. Kalau lupa PIN, buat grup baru.</p>
+      <div class="gap"></div>
+      <button class="btn btn-green" onclick="copyLinkPin()">📋 COPY LINK + PIN</button>
+      <div class="gap"></div>
+      <button class="btn btn-dark" onclick="enterChatAfterCreate()">MASUK KE CHAT →</button>
+      <div id="s-ok" class="ok"></div>
+    </div>
+  </section>
+
+  <!-- ============ JOIN GROUP ============ -->
+  <section id="view-join" class="view">
+    <div class="logo"><div class="dot">→</div><div><h1>Join Group</h1><div class="sub">Masukkan Group ID + PIN dari host</div></div></div>
+    <div class="card">
+      <label>Group ID *</label>
+      <input type="text" id="j-gid" placeholder="Contoh: GRP-4829" maxlength="12" autocomplete="off" style="text-transform:uppercase">
+      <label>PIN *</label>
+      <div class="pinwrap">
+        <input type="password" id="j-pin" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+        <button type="button" onclick="togglePin('j-pin',this)">LIHAT</button>
+      </div>
+      <label>Nama Lengkap *</label>
+      <input type="text" id="j-name" placeholder="Nama kamu" maxlength="40" autocomplete="off">
+      <p class="hint">ID member kamu dibuat otomatis oleh sistem (contoh: M-1023). Kamu tidak perlu mengisi ID apa pun.</p>
+      <div id="j-err" class="err"></div>
+      <div id="j-lock" class="err" style="display:none"></div>
+      <div class="gap"></div>
+      <button class="btn btn-green" id="j-submit" onclick="joinGroup()">Masuk ke Chat</button>
+      <div class="gap"></div>
+      <button class="btn btn-dark" onclick="showView('view-home')">← Kembali</button>
+    </div>
+  </section>
+
+  <!-- ============ ROOM CHAT ============ -->
+  <section id="view-chat" class="view">
+    <div class="chathead">
+      <div class="row">
+        <div style="min-width:0">
+          <div class="title" id="chat-title">—</div>
+          <div class="meta"><span id="chat-gid" class="mono">—</span> • <span id="chat-online">0 online</span> • kamu: <b id="chat-me"></b></div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="leaveGroup()">Keluar</button>
+      </div>
+      <div class="members" id="membersBox">
+        <h3>ANGGOTA <span id="membersCount"></span></h3>
+        <div id="membersList"></div>
+      </div>
+      <div class="hostpanel card hidden" id="hostPanel" style="margin-top:10px">
+        <h3 style="font-size:13px;color:var(--host);margin-bottom:8px">👑 PANEL HOST</h3>
+        <div class="row">
+          <button class="btn btn-dark btn-sm" onclick="changePin()">🔑 Ganti PIN</button>
+          <button class="btn btn-dark btn-sm" id="lockBtn" onclick="toggleLock()">🔒 Lock Group</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteGroup()">🗑️ Hapus Group</button>
+        </div>
+        <p class="hint">Ganti PIN: anggota lama tetap bisa chat, anggota baru wajib pakai PIN baru. Lock: anggota baru tidak bisa join walau PIN benar.</p>
+      </div>
+    </div>
+    <div id="chatBox"></div>
+    <button id="newMsgBtn" onclick="scrollChatBottom(true)">↓ Pesan baru</button>
+    <div class="composer">
+      <input type="text" id="msgInput" placeholder="Tulis pesan…" maxlength="2000" autocomplete="off" onkeydown="if(event.key==='Enter')sendMessage()">
+      <button onclick="sendMessage()">Kirim</button>
+    </div>
+    <div id="chat-err" class="err"></div>
+  </section>
+
+</div>
+<script>
+"use strict";
+/* ===== Konfigurasi ===== */
+var FB_URL = "https://chat-ruangan-default-rtdb.asia-southeast1.firebasedatabase.app";
+var POLL_MS = 3000;        // refresh chat tiap 3 detik (REST polling)
+var HEARTBEAT_MS = 15000;  // update last_seen tiap 15 detik
+var ONLINE_WINDOW_MS = 45000; // dianggap online bila last_seen < 45 detik lalu
+var MAX_PIN_WRONG = 3;
+var LOCK_SECONDS = 30;
+
+/* ===== State ===== */
+var session = null; // {groupId, memberId, name, role}
+var currentGroup = null;
+var lastMsgCount = 0;
+var pollTimer = null, hbTimer = null;
+var pinAttempts = {}; // gid -> {n, until}
+
+/* ===== Util ===== */
+function $(id){ return document.getElementById(id); }
+function showView(id){
+  document.querySelectorAll(".view").forEach(function(v){ v.classList.remove("active"); });
+  $(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+function showErr(id, msg){ var e=$(id); e.textContent=msg; e.style.display="block"; }
+function hideErr(id){ $(id).style.display="none"; }
+function togglePin(inputId, btn){
+  var inp=$(inputId);
+  if(inp.type==="password"){ inp.type="text"; btn.textContent="SEMBUNYI"; }
+  else { inp.type="password"; btn.textContent="LIHAT"; }
+}
+function esc(s){
+  return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function fmtTime(iso){
+  try{ return new Date(iso).toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}); }
+  catch(e){ return ""; }
+}
+function nowISO(){ return new Date().toISOString(); }
+function rand4(){ return String(Math.floor(1000 + Math.random()*9000)); }
+
+/* ===== Firebase REST ===== */
+async function fb(path, method, body){
+  var res = await fetch(FB_URL + path + ".json", {
+    method: method || "GET",
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  var txt = await res.text();
+  var data = null;
+  try{ data = txt ? JSON.parse(txt) : null; }catch(e){ data = null; }
+  if(!res.ok || (data && data.error)){
+    throw new Error((data && data.error) ? data.error : ("HTTP " + res.status));
+  }
+  return data;
+}
+
+/* ===== SHA-256 (PIN disimpan sebagai hash, bukan PIN asli) ===== */
+async function sha256hex(str){
+  if(!window.crypto || !crypto.subtle) throw new Error("Browser ini tidak mendukung SHA-256 (butuh HTTPS).");
+  var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(function(b){ return b.toString(16).padStart(2,"0"); }).join("");
+}
+
+/* ===== Sesi (disimpan lokal — TANPA PIN) ===== */
+function saveSession(){ try{ localStorage.setItem("gm_session", JSON.stringify(session)); }catch(e){} }
+function loadSession(){ try{ var s = localStorage.getItem("gm_session"); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+function clearSession(){ try{ localStorage.removeItem("gm_session"); }catch(e){} }
+
+/* ===== BUAT GROUP ===== */
+async function createGroup(){
+  hideErr("c-err");
+  var name = $("c-groupName").value.trim();
+  var host = $("c-hostName").value.trim();
+  var pin = $("c-pin").value.trim();
+  var pin2 = $("c-pin2").value.trim();
+  if(!name || !host || !pin || !pin2){ showErr("c-err","Lengkapi semua"); return; }
+  if(!/^\d{4,6}$/.test(pin)){ showErr("c-err","PIN minimal 4 digit (angka saja, 4–6 digit)"); return; }
+  if(pin !== pin2){ showErr("c-err","PIN tidak sama"); return; }
+  var btn = $("c-submit"); btn.disabled = true; btn.textContent = "Membuat…";
+  try{
+    var pinHash = await sha256hex(pin);
+    // Generate Group ID unik (cek tabrakan)
+    var gid = null;
+    for(var i=0;i<5;i++){
+      var cand = "GRP-" + rand4();
+      var exists = await fb("/meetings/groups/" + cand, "GET");
+      if(!exists){ gid = cand; break; }
+    }
+    if(!gid) throw new Error("Gagal membuat Group ID unik, coba lagi.");
+    var mid = "M-" + rand4();
+    var group = { id: gid, name: name, pin_hash: pinHash, host_name: host, host_member_id: mid, locked: false, created_at: nowISO() };
+    await fb("/meetings/groups/" + gid, "PUT", group);
+    var member = { id: mid, group_id: gid, name: host, role: "host", online: true, last_seen: Date.now(), kicked: false, joined_at: nowISO() };
+    await fb("/meetings/members/" + gid + "/" + mid, "PUT", member);
+    session = { groupId: gid, memberId: mid, name: host, role: "host" };
+    saveSession();
+    currentGroup = group;
+    $("s-name").textContent = name;
+    $("s-gid").textContent = gid;
+    $("s-pin").textContent = pin;
+    $("s-mid").textContent = mid;
+    $("s-ok").style.display = "none";
+    showView("view-success");
+  }catch(e){
+    showErr("c-err","Gagal membuat grup: " + e.message + " (Pastikan aturan database meetings/ sudah dipasang.)");
+  }finally{
+    btn.disabled = false; btn.textContent = "Buat Group";
+  }
+}
+function copyLinkPin(){
+  var link = location.href.split("?")[0].split("#")[0] + "?g=" + $("s-gid").textContent;
+  var text = "Gabung meeting \"" + $("s-name").textContent + "\"\nLink: " + link + "\nGroup ID: " + $("s-gid").textContent + "\nPIN: " + $("s-pin").textContent;
+  function done(){ var o=$("s-ok"); o.textContent="Link + PIN tersalin."; o.style.display="block"; }
+  if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text); done(); }); }
+  else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text){
+  var ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); }catch(e){} document.body.removeChild(ta);
+}
+function enterChatAfterCreate(){ enterChat(); }
+
+/* ===== JOIN GROUP ===== */
+function lockInfo(gid){
+  var info = pinAttempts[gid];
+  if(info && info.until && Date.now() < info.until) return info;
+  return null;
+}
+async function joinGroup(){
+  hideErr("j-err");
+  var gid = $("j-gid").value.trim().toUpperCase();
+  var pin = $("j-pin").value.trim();
+  var name = $("j-name").value.trim();
+  if(!gid || !pin || !name){ showErr("j-err","Lengkapi semua"); return; }
+  var lock = lockInfo(gid);
+  if(lock){ showErr("j-err","Terlalu banyak percobaan salah. Coba lagi dalam " + Math.ceil((lock.until-Date.now())/1000) + " detik."); return; }
+  var btn = $("j-submit"); btn.disabled = true; btn.textContent = "Memeriksa…";
+  try{
+    var group = await fb("/meetings/groups/" + gid, "GET");
+    if(!group){ showErr("j-err","Group tidak ditemukan, cek nama group"); return; }
+    if(group.locked){ showErr("j-err","Group ini dikunci host — anggota baru tidak bisa join."); return; }
+    var pinHash = await sha256hex(pin);
+    if(pinHash !== group.pin_hash){
+      var att = pinAttempts[gid] || {n:0, until:0};
+      att.n++;
+      if(att.n >= MAX_PIN_WRONG){
+        att.until = Date.now() + LOCK_SECONDS*1000; att.n = 0;
+        pinAttempts[gid] = att;
+        showErr("j-err","PIN salah, hubungi Host. Percobaan salah 3x — terkunci 30 detik.");
+      } else {
+        pinAttempts[gid] = att;
+        showErr("j-err","PIN salah, hubungi Host. (Percobaan " + att.n + " dari 3)");
+      }
+      return;
+    }
+    pinAttempts[gid] = {n:0, until:0};
+    // Cek nama sudah dipakai / pernah di-kick
+    var members = await fb("/meetings/members/" + gid, "GET") || {};
+    var lower = name.toLowerCase();
+    var kickedName = false, taken = false;
+    Object.keys(members).forEach(function(k){
+      var m = members[k];
+      if(m && m.name && m.name.toLowerCase() === lower){
+        if(m.kicked) kickedName = true; else taken = true;
+      }
+    });
+    if(kickedName){ showErr("j-err","Nama ini sudah dikeluarkan dari grup. Hubungi host untuk izin masuk lagi."); return; }
+    if(taken){ showErr("j-err","Nama sudah dipakai, ganti"); return; }
+    // Buat member ID otomatis (unik dalam grup)
+    var mid = null;
+    for(var i=0;i<5;i++){ var cand="M-"+rand4(); if(!members[cand]){ mid=cand; break; } }
+    if(!mid) throw new Error("Gagal membuat ID member, coba lagi.");
+    var member = { id: mid, group_id: gid, name: name, role: "member", online: true, last_seen: Date.now(), kicked: false, joined_at: nowISO() };
+    await fb("/meetings/members/" + gid + "/" + mid, "PUT", member);
+    session = { groupId: gid, memberId: mid, name: name, role: "member" };
+    saveSession();
+    currentGroup = group;
+    enterChat();
+  }catch(e){
+    showErr("j-err","Gagal join: " + e.message);
+  }finally{
+    btn.disabled = false; btn.textContent = "Masuk ke Chat";
+  }
+}
+
+/* ===== CHAT ===== */
+function enterChat(){
+  if(!session) return;
+  $("chat-title").textContent = currentGroup ? currentGroup.name : session.groupId;
+  $("chat-gid").textContent = session.groupId;
+  $("chat-me").textContent = session.name + " (" + session.memberId + ")";
+  $("hostPanel").classList.toggle("hidden", session.role !== "host");
+  $("chatBox").innerHTML = "";
+  lastMsgCount = 0;
+  showView("view-chat");
+  startPolling();
+}
+function startPolling(){
+  stopPolling();
+  refreshChat();
+  pollTimer = setInterval(refreshChat, POLL_MS);
+  hbTimer = setInterval(heartbeat, HEARTBEAT_MS);
+  heartbeat();
+}
+function stopPolling(){
+  if(pollTimer){ clearInterval(pollTimer); pollTimer=null; }
+  if(hbTimer){ clearInterval(hbTimer); hbTimer=null; }
+}
+async function heartbeat(){
+  if(!session) return;
+  try{ await fb("/meetings/members/" + session.groupId + "/" + session.memberId, "PATCH", { online: true, last_seen: Date.now() }); }catch(e){}
+}
+function nearBottom(){
+  var box = $("chatBox");
+  return (box.scrollHeight - box.scrollTop - box.clientHeight) < 120;
+}
+function scrollChatBottom(force){
+  var box = $("chatBox");
+  box.scrollTop = box.scrollHeight;
+  $("newMsgBtn").style.display = "none";
+  document.title = "Group Meeting";
+}
+async function refreshChat(){
+  if(!session) return;
+  try{
+    var group = await fb("/meetings/groups/" + session.groupId, "GET");
+    if(!group){
+      stopPolling();
+      alert("Grup ini sudah dihapus host.");
+      clearSession(); session = null;
+      showView("view-home");
+      return;
+    }
+    currentGroup = group;
+    $("chat-title").textContent = group.name;
+    var lockBtn = $("lockBtn");
+    if(lockBtn) lockBtn.textContent = group.locked ? "🔓 Buka Lock Group" : "🔒 Lock Group";
+    // Members
+    var members = await fb("/meetings/members/" + session.groupId, "GET") || {};
+    var me = members[session.memberId];
+    if(me && me.kicked){
+      stopPolling();
+      alert("Kamu dikeluarkan dari grup oleh host.");
+      clearSession(); session = null;
+      showView("view-home");
+      return;
+    }
+    renderMembers(members);
+    // Messages
+    var msgs = await fb("/meetings/messages/" + session.groupId, "GET") || {};
+    var list = Object.keys(msgs).map(function(k){ return msgs[k]; })
+      .filter(function(m){ return m && m.body; })
+      .sort(function(a,b){ return (a.created_at||"") < (b.created_at||"") ? -1 : 1; })
+      .slice(-200);
+    var wasNear = nearBottom();
+    var isNew = list.length > lastMsgCount;
+    renderMessages(list);
+    if(isNew && lastMsgCount > 0){
+      if(wasNear){ scrollChatBottom(); }
+      else { $("newMsgBtn").style.display = "block"; document.title = "💬 Pesan baru — Group Meeting"; }
+    } else if(lastMsgCount === 0){
+      scrollChatBottom();
+    }
+    lastMsgCount = list.length;
+  }catch(e){
+    // polling gagal sesaat (koneksi) — diamkan, coba lagi 3 detik berikut
+  }
+}
+function renderMembers(members){
+  var now = Date.now();
+  var arr = Object.keys(members).map(function(k){ return members[k]; })
+    .filter(function(m){ return m && !m.kicked; })
+    .sort(function(a,b){ return (a.role==="host"?0:1) - (b.role==="host"?0:1) || (a.name||"").localeCompare(b.name||""); });
+  var online = arr.filter(function(m){ return m.online && (now - (m.last_seen||0)) < ONLINE_WINDOW_MS; }).length;
+  $("chat-online").textContent = online + " online";
+  $("membersCount").textContent = "(" + arr.length + ")";
+  var html = "";
+  arr.forEach(function(m){
+    var isOn = m.online && (now - (m.last_seen||0)) < ONLINE_WINDOW_MS;
+    html += '<div class="member"><span class="' + (isOn?"on":"off") + '"></span>'
+      + '<span class="nm">' + esc(m.name) + ' <span class="id">' + esc(m.id) + '</span></span>'
+      + (m.role==="host" ? '<span class="badge-host">HOST</span>' : '')
+      + (session.role==="host" && m.id!==session.memberId ? '<button class="kick" onclick="kickMember(\'' + esc(m.id) + '\',\'' + esc(m.name).replace(/'/g,"") + '\')">Kick</button>' : '')
+      + '</div>';
+  });
+  $("membersList").innerHTML = html || '<div class="sub">Belum ada anggota.</div>';
+}
+function renderMessages(list){
+  var box = $("chatBox");
+  var html = "";
+  list.forEach(function(m){
+    var mine = session && m.sender_id === session.memberId;
+    var hostTag = m.role === "host" ? ' <span class="hosttag">[HOST]</span>' : '';
+    html += '<div class="msg' + (mine ? " me" : "") + '">'
+      + '<div class="mhead"><b>' + esc(m.sender_name) + '</b>' + hostTag + ' • <span class="mono">' + esc(m.sender_id||"") + '</span></div>'
+      + '<div class="mbody">' + esc(m.body) + '</div>'
+      + '<div class="mtime">' + fmtTime(m.created_at) + '</div></div>';
+  });
+  box.innerHTML = html;
+}
+async function sendMessage(){
+  var inp = $("msgInput");
+  var text = inp.value.trim();
+  if(!text || !session) return;
+  if(text.length > 2000) text = text.slice(0,2000);
+  inp.value = "";
+  hideErr("chat-err");
+  try{
+    await fb("/meetings/messages/" + session.groupId, "POST", {
+      group_id: session.groupId, sender_id: session.memberId,
+      sender_name: session.name, role: session.role,
+      body: text, created_at: nowISO()
+    });
+    refreshChat();
+    scrollChatBottom();
+  }catch(e){
+    showErr("chat-err","Gagal mengirim pesan: " + e.message);
+    inp.value = text;
+  }
+}
+
+/* ===== KELUAR ===== */
+async function leaveGroup(){
+  if(!session) return;
+  try{ await fb("/meetings/members/" + session.groupId + "/" + session.memberId, "PATCH", { online: false }); }catch(e){}
+  stopPolling();
+  clearSession(); session = null; currentGroup = null;
+  showView("view-home");
+}
+window.addEventListener("pagehide", function(){
+  if(session){
+    // best-effort: tandai offline (REST keepalive tidak dijamin di semua browser)
+    try{
+      fetch(FB_URL + "/meetings/members/" + session.groupId + "/" + session.memberId + ".json", {
+        method: "PATCH", keepalive: true,
+        body: JSON.stringify({ online: false })
+      });
+    }catch(e){}
+  }
+});
+
+/* ===== FITUR HOST ===== */
+async function changePin(){
+  if(!session || session.role !== "host" || !currentGroup) return;
+  var pin = prompt("Masukkan PIN baru (4–6 digit angka):");
+  if(pin === null) return;
+  pin = String(pin).trim();
+  if(!/^\d{4,6}$/.test(pin)){ alert("PIN minimal 4 digit (angka saja, 4–6 digit)."); return; }
+  var pin2 = prompt("Konfirmasi PIN baru:");
+  if(pin2 === null) return;
+  if(pin !== String(pin2).trim()){ alert("PIN tidak sama."); return; }
+  try{
+    var h = await sha256hex(pin);
+    await fb("/meetings/groups/" + session.groupId, "PATCH", { pin_hash: h });
+    alert("PIN berhasil diganti.\nAnggota lama tetap bisa chat.\nAnggota baru wajib pakai PIN baru: " + pin + "\n(Simpan PIN ini — PIN tidak ditampilkan lagi.)");
+  }catch(e){ alert("Gagal ganti PIN: " + e.message); }
+}
+async function toggleLock(){
+  if(!session || session.role !== "host" || !currentGroup) return;
+  var next = !currentGroup.locked;
+  try{
+    await fb("/meetings/groups/" + session.groupId, "PATCH", { locked: next });
+    currentGroup.locked = next;
+    alert(next ? "Group dikunci. Anggota baru tidak bisa join." : "Group dibuka lagi. Anggota baru bisa join dengan PIN.");
+    refreshChat();
+  }catch(e){ alert("Gagal mengubah lock: " + e.message); }
+}
+async function kickMember(mid, name){
+  if(!session || session.role !== "host") return;
+  if(!confirm("Keluarkan " + name + " (" + mid + ") dari grup?\nDia langsung keluar dan tidak bisa join lagi tanpa izin host.")) return;
+  try{
+    await fb("/meetings/members/" + session.groupId + "/" + mid, "PATCH", { kicked: true, online: false });
+    refreshChat();
+  }catch(e){ alert("Gagal kick: " + e.message); }
+}
+async function deleteGroup(){
+  if(!session || session.role !== "host" || !currentGroup) return;
+  if(!confirm("HAPUS grup \"" + currentGroup.name + "\" beserta SEMUA chatnya?\nTindakan ini tidak bisa dibatalkan.")) return;
+  if(!confirm("Yakin? Semua pesan dan anggota akan hilang permanen.")) return;
+  try{
+    await fb("/meetings/groups/" + session.groupId, "DELETE");
+    await fb("/meetings/members/" + session.groupId, "DELETE");
+    await fb("/meetings/messages/" + session.groupId, "DELETE");
+    stopPolling();
+    clearSession(); session = null; currentGroup = null;
+    alert("Grup sudah dihapus.");
+    showView("view-home");
+  }catch(e){ alert("Gagal hapus grup: " + e.message); }
+}
+
+/* ===== AUTO-LOGIN DARI LINK / SESI TERSIMPAN ===== */
+(async function init(){
+  var params = new URLSearchParams(location.search);
+  var g = params.get("g");
+  if(g){
+    $("j-gid").value = g.toUpperCase();
+    showView("view-join");
+    return;
+  }
+  var s = loadSession();
+  if(s && s.groupId && s.memberId){
+    try{
+      var group = await fb("/meetings/groups/" + s.groupId, "GET");
+      var me = await fb("/meetings/members/" + s.groupId + "/" + s.memberId, "GET");
+      if(group && me && !me.kicked){
+        session = s; currentGroup = group;
+        enterChat();
+        return;
+      }
+    }catch(e){ /* sesi tidak valid — kembali ke home */ }
+    clearSession();
+  }
+  showView("view-home");
+})();
+</script>
+</body>
+</html>
